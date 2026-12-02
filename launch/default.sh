@@ -49,6 +49,86 @@ else
     echo "[FAIL] Python installation"
 fi
 
+# ---- NVMe setup service (append to EC2 user data; runs as root) ----
+cat > /usr/local/bin/nvme-setup.sh <<'NVME_EOF'
+#!/usr/bin/env bash
+set -u
+TARGET_USER=ubuntu
+TARGET_HOME=$(getent passwd "$TARGET_USER" | cut -d: -f6)
+FAILED=0
+
+# step "description" command args...  -> logs PASSED/FAILED to the journal
+step() {
+    local desc="$1"; shift
+    if "$@"; then
+        echo "PASSED: $desc"
+    else
+        echo "FAILED: $desc (exit $?)"
+        FAILED=1
+    fi
+}
+
+# link_safe src dest -> create symlink unless dest is a real file/dir
+link_safe() {
+    if [ -e "$2" ] && [ ! -L "$2" ]; then
+        echo "dest $2 exists and is not a symlink" >&2
+        return 1
+    fi
+    ln -sfn "$1" "$2"
+}
+
+if command -v nvidia-smi &> /dev/null; then
+    echo "nvidia-smi found, running NVMe setup"
+    step "mkdir nvme/ven/cache"      mkdir -p /opt/dlami/nvme/ven/cache
+    step "mkdir ~/ven ~/.cache"      mkdir -p "$TARGET_HOME/ven" "$TARGET_HOME/.cache"
+    if [ -d /opt/pytorch ]; then
+        step "link ~/ven/pytorch"    link_safe /opt/pytorch "$TARGET_HOME/ven/pytorch"
+    else
+        echo "SKIPPED: /opt/pytorch not found"
+    fi
+    step "mkdir nvme/tmp"            mkdir -p /opt/dlami/nvme/tmp
+    step "mkdir nvme/huggingface"    mkdir -p /opt/dlami/nvme/huggingface
+    step "link ~/.cache/huggingface" link_safe /opt/dlami/nvme/huggingface "$TARGET_HOME/.cache/huggingface"
+    step "mkdir containerd/root"     mkdir -p /opt/dlami/nvme/containerd/root
+    step "mkdir containerd/state"    mkdir -p /opt/dlami/nvme/containerd/state
+    step "chown nvme dirs"           chown -R "$TARGET_USER":"$TARGET_USER" /opt/dlami/nvme/ven /opt/dlami/nvme/huggingface
+    step "chown symlinks"            chown -h "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/ven" "$TARGET_HOME/.cache/huggingface"
+    [ -L "$TARGET_HOME/ven/pytorch" ] && chown -h "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/ven/pytorch"
+else
+    echo "SKIPPED: nvidia-smi not found"
+fi
+
+if [ "$FAILED" -eq 0 ]; then
+    echo "RESULT: all steps passed"
+    exit 0
+else
+    echo "RESULT: one or more steps failed"
+    exit 1
+fi
+NVME_EOF
+chmod 755 /usr/local/bin/nvme-setup.sh
+
+cat > /etc/systemd/system/nvme-setup.service <<'UNIT_EOF'
+[Unit]
+Description=Set up NVMe directories and symlinks at boot
+RequiresMountsFor=/opt/dlami/nvme
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/nvme-setup.sh
+
+[Install]
+WantedBy=multi-user.target
+UNIT_EOF
+
+systemctl daemon-reload
+systemctl enable --now nvme-setup.service \
+    && echo "PASSED: nvme-setup.service ran" \
+    || echo "FAILED: nvme-setup.service (see: journalctl -u nvme-setup.service)"
+# ---- end NVMe setup service ----
+
 
 sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O minikube_k8s.sh https://raw.githubusercontent.com/mmg10/cfg/main/minikube_k8s.sh && chmod +x minikube_k8s.sh'
 sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O k8s_tools.sh https://raw.githubusercontent.com/mmg10/cfg/main/k8s_tools.sh && chmod +x k8s_tools.sh'

@@ -228,6 +228,9 @@ if ! command -v nvidia-smi &> /dev/null; then
     mkdir -p ~/ven
 else
     echo "Running GPU machine"
+    echo 'export CUDA_HOME=/usr/local/cuda' >> ~/.zshrc
+    echo 'export PATH=$CUDA_HOME/bin:$PATH' >> ~/.zshrc
+    echo 'export CUDACXX=$CUDA_HOME/bin/nvcc' >> ~/.zshrc
     mkdir -p /opt/dlami/nvme/ven/cache
     ln -s /opt/dlami/nvme/ven ~/ven
     [ -d /opt/pytorch ] && ln -s /opt/pytorch ~/ven/pytorch
