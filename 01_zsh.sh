@@ -242,4 +242,5 @@ else
     else
         step_fail "GPU huggingface cache setup"
     fi
+    sudo systemctl enable --now nvidia-persistenced
 fi
