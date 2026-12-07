@@ -4,8 +4,8 @@ LOGFILE="/home/ubuntu/user-data.log"
 exec > >(tee -a "$LOGFILE") 2>&1
 echo "[INFO] Starting user data setup at $(date)"
 
-add-apt-repository -y ppa:deadsnakes/ppa
-apt update > /dev/null 2>&1
+sudo systemctl enable --now nvidia-persistenced
+# apt update > /dev/null 2>&1
 apt install -y curl git zsh unzip xclip xsel tmux rename nfs-common tree aria2 btop jq unrar gdebi timg > /dev/null 2>&1
 
 # ssh.sh
@@ -42,7 +42,7 @@ if {
         fi
         PACKAGES+=("python${VERSION}" "python${VERSION}-dev")
     done &&
-    apt-get install -y "${PACKAGES[@]}"
+    apt-get install -y "${PACKAGES[@]}" > /dev/null 2>&1
 }; then
     echo "[PASS] Python versions installed: ${PACKAGES[*]}"
 else
