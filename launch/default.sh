@@ -97,7 +97,7 @@ if command -v nvidia-smi &> /dev/null; then
     step "mkdir containerd/state"    mkdir -p /opt/dlami/nvme/containerd/state
     step "chown nvme dirs"           chown -R "$TARGET_USER":"$TARGET_USER" /opt/dlami/nvme/ven /opt/dlami/nvme/huggingface
     step "chown symlinks"            chown -h "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/ven" "$TARGET_HOME/.cache/huggingface"
-    step "hf login"                  mkdir -p ~/.cache/huggingface && cp ~/.hftoken ~/.cache/huggingface/token && chmod 600 ~/.cache/huggingface/token
+    step "hf login"                  cp "$TARGET_HOME/.hftoken" "$TARGET_HOME/.cache/huggingface/token" && chown "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/.cache/huggingface/token" && chmod 600 "$TARGET_HOME/.cache/huggingface/token"
     [ -L "$TARGET_HOME/ven/pytorch" ] && chown -h "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/ven/pytorch"
 else
     echo "SKIPPED: nvidia-smi not found"
