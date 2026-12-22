@@ -221,10 +221,6 @@ else
     step_fail "rclone installation"
 fi
 
-# check HF login
-sudo -u ubuntu -H /home/ubuntu/.local/bin/uvx --from huggingface_hub hf auth whoami
-
-
 # GPU setup
 if ! command -v nvidia-smi &> /dev/null; then
     echo "Running CPU only machine"

@@ -4,9 +4,31 @@ LOGFILE="/home/ubuntu/user-data.log"
 exec > >(tee -a "$LOGFILE") 2>&1
 echo "[INFO] Starting user data setup at $(date)"
 
-sudo systemctl enable --now nvidia-persistenced
+add-apt-repository -y ppa:deadsnakes/ppa > /dev/null 2>&1
 # apt update > /dev/null 2>&1
-apt install -y curl git zsh unzip xclip xsel tmux rename nfs-common tree aria2 btop jq unrar gdebi timg > /dev/null 2>&1
+# apt install -y curl git zsh unzip xclip xsel tmux rename nfs-common tree aria2 btop jq unrar gdebi timg > /dev/null 2>&1
+
+# multiple python versions
+
+PACKAGES=(curl git zsh unzip xclip xsel tmux rename nfs-common tree aria2 btop jq unrar gdebi timg)
+PYT_PACKAGES=()
+if {
+    NATIVE_PYTHON=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")') &&
+    echo "Native Ubuntu Python: $NATIVE_PYTHON" &&
+    for VERSION in 3.12 3.13 3.14 3.15; do
+        if [[ "$VERSION" == "$NATIVE_PYTHON" ]]; then
+            echo "[SKIP] Python $VERSION (native system Python)"
+            continue
+        fi
+        PYT_PACKAGES+=("python${VERSION}" "python${VERSION}-dev")
+    done &&
+    apt-get install -y "${PACKAGES[@]}" "${PYT_PACKAGES[@]}" > /dev/null 2>&1
+}; then
+    echo "[PASS] Python versions installed: ${PYT_PACKAGES[*]}"
+else
+    echo "[FAIL] Python installation"
+fi
+
 
 # ssh.sh
 if sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O ssh.sh https://raw.githubusercontent.com/mmg10/cfg/main/ssh.sh && bash ssh.sh && rm -rf ssh.sh'; then
@@ -29,25 +51,7 @@ else
 fi
 
 
-# multiple python versions
 
-PACKAGES=()
-if {
-    NATIVE_PYTHON=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")') &&
-    echo "Native Ubuntu Python: $NATIVE_PYTHON" &&
-    for VERSION in 3.12 3.13 3.14 3.15; do
-        if [[ "$VERSION" == "$NATIVE_PYTHON" ]]; then
-            echo "[SKIP] Python $VERSION (native system Python)"
-            continue
-        fi
-        PACKAGES+=("python${VERSION}" "python${VERSION}-dev")
-    done &&
-    apt-get install -y "${PACKAGES[@]}" > /dev/null 2>&1
-}; then
-    echo "[PASS] Python versions installed: ${PACKAGES[*]}"
-else
-    echo "[FAIL] Python installation"
-fi
 
 # ---- NVMe setup service (append to EC2 user data; runs as root) ----
 cat > /usr/local/bin/nvme-setup.sh <<'NVME_EOF'
@@ -93,6 +97,7 @@ if command -v nvidia-smi &> /dev/null; then
     step "mkdir containerd/state"    mkdir -p /opt/dlami/nvme/containerd/state
     step "chown nvme dirs"           chown -R "$TARGET_USER":"$TARGET_USER" /opt/dlami/nvme/ven /opt/dlami/nvme/huggingface
     step "chown symlinks"            chown -h "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/ven" "$TARGET_HOME/.cache/huggingface"
+    step "hf login"                  mkdir -p ~/.cache/huggingface && cp ~/.hftoken ~/.cache/huggingface/token && chmod 600 ~/.cache/huggingface/token
     [ -L "$TARGET_HOME/ven/pytorch" ] && chown -h "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/ven/pytorch"
 else
     echo "SKIPPED: nvidia-smi not found"
@@ -130,9 +135,13 @@ systemctl enable --now nvme-setup.service \
 # ---- end NVMe setup service ----
 
 
+
+# check HF login
+sudo -u ubuntu -H /home/ubuntu/.local/bin/uvx --from huggingface_hub hf auth whoami
+
 sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O minikube_k8s.sh https://raw.githubusercontent.com/mmg10/cfg/main/minikube_k8s.sh && chmod +x minikube_k8s.sh'
 sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O k8s_tools.sh https://raw.githubusercontent.com/mmg10/cfg/main/k8s_tools.sh && chmod +x k8s_tools.sh'
 sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O vllm.md https://raw.githubusercontent.com/mmg10/cfg/main/helpers/vllm.md'
-sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O dockhand.md https://raw.githubusercontent.com/mmg10/cfg/main/helpers/dockhand.md'
-sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O ai_tools.sh https://raw.githubusercontent.com/mmg10/cfg/main/ai_tools.sh && chmod +x ai_tools.sh' 
+sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O dockhand.md https://raw.githubusercontent.com/mmg10/cfg/main/helpers/dockhand.md' 
+sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O ai_tools.sh https://raw.githubusercontent.com/mmg10/cfg/main/ai_tools.sh && chmod +x ai_tools.sh'
 echo "User data script completed at $(date)"
