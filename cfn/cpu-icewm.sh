@@ -127,7 +127,7 @@ export DEBIAN_FRONTEND=noninteractive
 echo "ubuntu:123" | chpasswd
 
 apt-get update -q
-apt-get upgrade -q -y
+#apt-get upgrade -q -y
 apt-get autoremove -q -y
 
 # Reduce networkd wait-online timeout

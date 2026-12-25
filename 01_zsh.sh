@@ -197,8 +197,16 @@ if curl -fsSL https://raw.githubusercontent.com/sinelaw/fresh/refs/heads/master/
     if bash /tmp/fresh-install.sh > /dev/null 2>&1; then
         step_pass "fresh"
     else
-        step_pass "fresh"
+        step_fail "fresh"
     fi
+    mkdir -p ~/.config/fresh && cat > ~/.config/fresh/config.json <<'EOF'
+{
+  "workspace_trust": {
+    "default_level": "trusted"
+  }
+}
+EOF
+
     rm -rf /tmp/fresh-install.sh
 else
     step_fail "fresh: download failed"
