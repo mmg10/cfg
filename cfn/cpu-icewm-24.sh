@@ -1,5 +1,5 @@
 #!/bin/bash
-# NICE DCV Setup - Ubuntu 26.04 (x86_64) - Console session (no GPU, compact)
+# DCV + IceWM - Ubuntu 24.04 (x86_64) - Console session (no GPU, compact)
 #
 # Boot flow:
 #   1. This script runs on first boot (user data)
@@ -8,6 +8,8 @@
 
 set -x
 exec > >(tee /var/log/userdata.log) 2>&1
+
+echo "[INFO] Starting user data setup at $(date)"
 
 # Configuration
 LISTEN_PORT=8443
@@ -22,7 +24,7 @@ sleep 20
 pkill apt || true
 pkill dpkg || true
 dpkg --configure -a
-apt-get install -q -y wget tmux unzip tar curl sed git zsh xclip xsel rename tree aria2 btop jq
+apt-get install -q -y wget tmux unzip tar curl sed git zsh xclip xsel rename tree aria2 btop jq timg
 
 
 # ssh.sh
@@ -40,28 +42,6 @@ else
 fi
 
 
-# Helper scripts
-
-cat > /home/ubuntu/update-dcv << 'SCRIPT_EOF'
-#!/bin/bash
-cd /tmp
-OS_VERSION=$(. /etc/os-release;echo $VERSION_ID | sed -e 's/\.//g')
-sudo rm -f /tmp/nice-dcv-ubuntu$OS_VERSION-$(arch).tgz
-wget https://d1uj6qtbmh3dt5.cloudfront.net/nice-dcv-ubuntu$OS_VERSION-$(arch).tgz
-tar -xvzf nice-dcv-ubuntu$OS_VERSION-$(arch).tgz && cd nice-dcv-*-ubuntu$OS_VERSION-$(arch)
-sudo apt-get install -y ./nice-dcv-server_*.deb
-sudo apt-get install -y ./nice-dcv-web-viewer_*.deb
-sudo apt-get install -y ./nice-xdcv_*.deb
-if (arch | grep -q x86); then
-  sudo apt-get install -y ./nice-dcv-gltest_*.deb
-fi
-if (apt info nice-dcv-gl | grep -iq installed); then
-  sudo apt-get install -y ./nice-dcv-gl_*.deb
-fi
-sudo systemctl daemon-reload
-SCRIPT_EOF
-chmod 755 /home/ubuntu/update-dcv
-chown ubuntu:ubuntu /home/ubuntu/update-dcv
 
 # Systemd service units
 
@@ -80,10 +60,7 @@ SCRIPT_EOF
 # Post-reboot script (LISTEN_PORT baked in; runtime vars escaped with \$)
 cat > /opt/dcv-post-reboot.sh << SCRIPT_EOF
 #!/bin/bash
-#export DEBIAN_FRONTEND=noninteractive
-
-#apt-get update -q
-#apt-get upgrade -q -y
+set -x
 
 # UFW firewall rules
 if (systemctl status ufw | grep -q Loaded); then
@@ -93,7 +70,7 @@ if (systemctl status ufw | grep -q Loaded); then
   ufw allow http
 fi
 
-# Console session: set graphical target, enable auto-create
+# Set graphical target, enable console session
 systemctl set-default graphical.target && systemctl isolate graphical.target && sleep 2
 sed -i "s/^#create-session/create-session/g" /etc/dcv/dcv.conf
 
@@ -123,15 +100,10 @@ mkdir -p /tmp/cfn
 cd /tmp/cfn
 export DEBIAN_FRONTEND=noninteractive
 
-# Set ubuntu password to 123
 echo "ubuntu:123" | chpasswd
 
-#apt-get update -q
-#apt-get upgrade -q -y
-#apt-get autoremove -q -y
-
 # Reduce networkd wait-online timeout
-if (lsb_release -r -s | grep -q 26); then
+if (lsb_release -r -s | grep -q 24); then
   sed -i "s/systemd-networkd-wait-online$/& --timeout=3/g" \
     /usr/lib/systemd/system/systemd-networkd-wait-online.service
 else
@@ -144,28 +116,22 @@ SCRIPT_EOF
 chmod 740 /root/install-sw.sh
 /root/install-sw.sh >> /var/log/install-sw.log 2>&1 || true
 
-# Phase 1b: DCV installation
+# Phase 1b: DCV + IceWM installation
 
-# GNOME session environment files
-cat > /home/ubuntu/.gnomerc << 'SCRIPT_EOF'
-export XDG_CURRENT_DESKTOP=ubuntu:GNOME
-export GNOME_SHELL_SESSION_MODE=ubuntu
-export XDG_DATA_DIRS=/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop
+# IceWM .xsession files
+cat > /home/ubuntu/.xsession << 'SCRIPT_EOF'
+exec icewm-session
 SCRIPT_EOF
-chown ubuntu:ubuntu /home/ubuntu/.gnomerc
-chmod 644 /home/ubuntu/.gnomerc
+chown ubuntu:ubuntu /home/ubuntu/.xsession
+chmod 755 /home/ubuntu/.xsession
 
-cat > /etc/skel/.gnomerc << 'SCRIPT_EOF'
-export XDG_CURRENT_DESKTOP=ubuntu:GNOME
-export GNOME_SHELL_SESSION_MODE=ubuntu
-export XDG_DATA_DIRS=/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop
+cat > /etc/skel/.xsession << 'SCRIPT_EOF'
+exec icewm-session
 SCRIPT_EOF
-chmod 644 /etc/skel/.gnomerc
+chmod 755 /etc/skel/.xsession
 
 mkdir -p /home/ubuntu/.config /etc/skel/.config
-echo "yes" > /home/ubuntu/.config/gnome-initial-setup-done
 chown -R ubuntu:ubuntu /home/ubuntu/.config
-echo "yes" > /etc/skel/.config/gnome-initial-setup-done
 
 # install-dcv.sh (LISTEN_PORT baked in; runtime vars escaped with \$)
 cat > /root/install-dcv.sh << SCRIPT_EOF
@@ -178,9 +144,8 @@ export DEBIAN_FRONTEND=noninteractive
 # Fix any interrupted dpkg from previous phase
 dpkg --configure -a
 
-#apt-get update -q
-#apt-get upgrade -q -y
-
+# X11 + IceWM + LightDM
+apt-get install -q -y xorg x11-xserver-utils icewm lightdm geany pcmanfm
 timedatectl set-timezone Asia/Karachi
 
 if sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O brave.sh https://raw.githubusercontent.com/mmg10/cfg/main/brave.sh && bash brave.sh && rm brave.sh'; then
@@ -190,29 +155,40 @@ else
 fi
 
 
-# DCV prerequisites
-apt-get install -q -y ubuntu-desktop-minimal
-apt-get install -q -y gdm3
-
-# Disable Wayland
-sed -i '/^\[daemon\]/a WaylandEnable=false' /etc/gdm3/custom.conf
+# Auto-login ubuntu with IceWM
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/50-autologin.conf << 'INNEREOF'
+[Seat:*]
+autologin-user=ubuntu
+autologin-session=icewm-session
+user-session=icewm-session
+INNEREOF
 
 apt-get install -q -y dpkg-dev pulseaudio-utils
 
+# DCV agent needs libdcv.so from non-standard path
+echo "/usr/lib/x86_64-linux-gnu/dcv" > /etc/ld.so.conf.d/dcv.conf
+ldconfig
+
 # DCV server
-curl -s -L -O https://d1uj6qtbmh3dt5.cloudfront.net/NICE-GPG-KEY
-gpg --import NICE-GPG-KEY
-OS_VERSION=\$(. /etc/os-release;echo \$VERSION_ID | sed -e 's/\\.//g')
+OS_VERSION=$(. /etc/os-release; echo $VERSION_ID | sed -e 's/\.//g')
 curl -s -L -O \
-  https://d1uj6qtbmh3dt5.cloudfront.net/nice-dcv-ubuntu\${OS_VERSION}-\$(arch).tgz
-tar -xvzf nice-dcv-ubuntu*.tgz && cd nice-dcv-*-\$(arch)
-apt-get install -q -y ./nice-dcv-server_*.deb
-apt-get install -q -y ./nice-dcv-web-viewer_*.deb
+  https://d1uj6qtbmh3dt5.cloudfront.net/nice-dcv-ubuntu2404-x86_64.tgz
+tar -xvzf nice-dcv-ubuntu2404-x86_64.tgz && cd nice-dcv-*-x86_64
+apt-get install -q -y ./nice-dcv-server_*.deb ./nice-dcv-web-viewer_*.deb ./nice-xdcv_*.deb
 usermod -aG video dcv
-apt-get install -q -y ./nice-xdcv_*.deb
-if (arch | grep -q x86); then
-  apt-get install -q -y ./nice-dcv-gltest_*.deb
-fi
+
+
+# DCV agent autostart via IceWM startup
+mkdir -p /home/ubuntu/.icewm
+cat > /home/ubuntu/.icewm/startup << 'INNEREOF'
+#!/bin/bash
+export XDG_RUNTIME_DIR=/run/user/\$(id -u)
+export LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu/dcv
+/usr/lib/x86_64-linux-gnu/dcv/dcvagentlauncher &
+INNEREOF
+chmod 755 /home/ubuntu/.icewm/startup
+chown -R ubuntu:ubuntu /home/ubuntu/.icewm
 
 # QUIC UDP transport
 cp /etc/dcv/dcv.conf /etc/dcv/dcv.conf."\$(date +"%Y-%m-%d")"
@@ -232,6 +208,7 @@ sed -i "/^\[display/a web-client-max-head-resolution=(1920, 1080)" /etc/dcv/dcv.
 
 # Target FPS
 sed -i 's/^#*target-fps *=.*/target-fps=30/' /etc/dcv/dcv.conf
+
 # Console session owner and storage root
 sed -i "/^\[session-management\/automatic-console-session/a owner=\"ubuntu\"\nstorage-root=\"%home%\"" /etc/dcv/dcv.conf
 
@@ -276,5 +253,7 @@ SCRIPT_EOF
 systemctl set-default multi-user.target
 systemctl daemon-reload
 systemctl enable dcv-post-reboot
+
+echo "User data script completed at $(date)"
 
 sleep 1 && reboot
