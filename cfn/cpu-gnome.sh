@@ -16,8 +16,8 @@ LISTEN_PORT=8443
 export DEBIAN_FRONTEND=noninteractive
 
 systemctl stop apt-daily.timer apt-daily-upgrade.timer
-apt-get clean all
-apt-get update -q
+apt-get clean
+apt-get update -q -o DPkg::Lock::Timeout=120
 sleep 20
 pkill apt || true
 pkill dpkg || true
@@ -80,9 +80,9 @@ SCRIPT_EOF
 # Post-reboot script (LISTEN_PORT baked in; runtime vars escaped with \$)
 cat > /opt/dcv-post-reboot.sh << SCRIPT_EOF
 #!/bin/bash
-export DEBIAN_FRONTEND=noninteractive
+#export DEBIAN_FRONTEND=noninteractive
 
-apt-get update -q
+#apt-get update -q
 #apt-get upgrade -q -y
 
 # UFW firewall rules
@@ -126,7 +126,7 @@ export DEBIAN_FRONTEND=noninteractive
 # Set ubuntu password to 123
 echo "ubuntu:123" | chpasswd
 
-apt-get update -q
+#apt-get update -q
 #apt-get upgrade -q -y
 #apt-get autoremove -q -y
 
@@ -178,7 +178,7 @@ export DEBIAN_FRONTEND=noninteractive
 # Fix any interrupted dpkg from previous phase
 dpkg --configure -a
 
-apt-get update -q
+#apt-get update -q
 #apt-get upgrade -q -y
 
 timedatectl set-timezone Asia/Karachi
@@ -197,10 +197,7 @@ apt-get install -q -y gdm3
 # Disable Wayland
 sed -i '/^\[daemon\]/a WaylandEnable=false' /etc/gdm3/custom.conf
 
-apt-get install -q -y dpkg-dev
-
-# Microphone redirection
-apt-get install -q -y pulseaudio-utils
+apt-get install -q -y dpkg-dev pulseaudio-utils
 
 # DCV server
 curl -s -L -O https://d1uj6qtbmh3dt5.cloudfront.net/NICE-GPG-KEY

@@ -16,8 +16,8 @@ LISTEN_PORT=8443
 export DEBIAN_FRONTEND=noninteractive
 
 systemctl stop apt-daily.timer apt-daily-upgrade.timer
-apt-get clean all
-apt-get update -q
+apt-get clean
+apt-get update -q -o DPkg::Lock::Timeout=120
 sleep 20
 pkill apt || true
 pkill dpkg || true
@@ -81,9 +81,9 @@ SCRIPT_EOF
 cat > /opt/dcv-post-reboot.sh << SCRIPT_EOF
 #!/bin/bash
 set -x
-export DEBIAN_FRONTEND=noninteractive
+#export DEBIAN_FRONTEND=noninteractive
 
-apt-get update -q
+#apt-get update -q
 #apt-get upgrade -q -y
 
 # UFW firewall rules
@@ -126,9 +126,9 @@ export DEBIAN_FRONTEND=noninteractive
 
 echo "ubuntu:123" | chpasswd
 
-apt-get update -q
+#apt-get update -q
 #apt-get upgrade -q -y
-apt-get autoremove -q -y
+#apt-get autoremove -q -y
 
 # Reduce networkd wait-online timeout
 if (lsb_release -r -s | grep -q 26); then
@@ -172,7 +172,7 @@ export DEBIAN_FRONTEND=noninteractive
 # Fix any interrupted dpkg from previous phase
 dpkg --configure -a
 
-apt-get update -q
+#apt-get update -q
 #apt-get upgrade -q -y
 
 # X11 + IceWM + LightDM
@@ -195,8 +195,7 @@ autologin-session=icewm-session
 user-session=icewm-session
 INNEREOF
 
-apt-get install -q -y dpkg-dev
-apt-get install -q -y pulseaudio-utils
+apt-get install -q -y dpkg-dev pulseaudio-utils
 
 # DCV agent needs libdcv.so from non-standard path
 echo "/usr/lib/x86_64-linux-gnu/dcv" > /etc/ld.so.conf.d/dcv.conf
