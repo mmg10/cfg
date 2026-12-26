@@ -1,5 +1,5 @@
 #!/bin/bash
-# DCV + IceWM - Ubuntu 24.04 (x86_64) - Console session (no GPU, compact)
+# DCV + IceWM - Ubuntu 26.04 (x86_64) - Console session (no GPU, compact)
 #
 # Boot flow:
 #   1. This script runs on first boot (user data)
@@ -84,7 +84,7 @@ set -x
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -q
-apt-get upgrade -q -y
+#apt-get upgrade -q -y
 
 # UFW firewall rules
 if (systemctl status ufw | grep -q Loaded); then
@@ -131,7 +131,7 @@ apt-get update -q
 apt-get autoremove -q -y
 
 # Reduce networkd wait-online timeout
-if (lsb_release -r -s | grep -q 24); then
+if (lsb_release -r -s | grep -q 26); then
   sed -i "s/systemd-networkd-wait-online$/& --timeout=3/g" \
     /usr/lib/systemd/system/systemd-networkd-wait-online.service
 else
@@ -173,7 +173,7 @@ export DEBIAN_FRONTEND=noninteractive
 dpkg --configure -a
 
 apt-get update -q
-apt-get upgrade -q -y
+#apt-get upgrade -q -y
 
 # X11 + IceWM + LightDM
 apt-get install -q -y xorg x11-xserver-utils icewm lightdm geany

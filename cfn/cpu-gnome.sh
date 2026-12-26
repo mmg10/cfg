@@ -1,5 +1,5 @@
 #!/bin/bash
-# NICE DCV Setup - Ubuntu 24.04 (x86_64) - Console session (no GPU, compact)
+# NICE DCV Setup - Ubuntu 26.04 (x86_64) - Console session (no GPU, compact)
 #
 # Boot flow:
 #   1. This script runs on first boot (user data)
@@ -83,7 +83,7 @@ cat > /opt/dcv-post-reboot.sh << SCRIPT_EOF
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -q
-apt-get upgrade -q -y
+#apt-get upgrade -q -y
 
 # UFW firewall rules
 if (systemctl status ufw | grep -q Loaded); then
@@ -127,11 +127,11 @@ export DEBIAN_FRONTEND=noninteractive
 echo "ubuntu:123" | chpasswd
 
 apt-get update -q
-apt-get upgrade -q -y
-apt-get autoremove -q -y
+#apt-get upgrade -q -y
+#apt-get autoremove -q -y
 
 # Reduce networkd wait-online timeout
-if (lsb_release -r -s | grep -q 24); then
+if (lsb_release -r -s | grep -q 26); then
   sed -i "s/systemd-networkd-wait-online$/& --timeout=3/g" \
     /usr/lib/systemd/system/systemd-networkd-wait-online.service
 else
@@ -179,7 +179,7 @@ export DEBIAN_FRONTEND=noninteractive
 dpkg --configure -a
 
 apt-get update -q
-apt-get upgrade -q -y
+#apt-get upgrade -q -y
 
 timedatectl set-timezone Asia/Karachi
 
