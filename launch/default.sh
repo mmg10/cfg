@@ -81,24 +81,26 @@ link_safe() {
     ln -sfn "$1" "$2"
 }
 
+
+# install_token -> copy ~/.hftoken to the HF cache with owner and mode set atomically
+install_token() {
+    install -m 600 -o "$TARGET_USER" -g "$TARGET_USER" \
+        "$TARGET_HOME/.hftoken" "$TARGET_HOME/.cache/huggingface/token"
+}
+
 if command -v nvidia-smi &> /dev/null; then
     echo "nvidia-smi found, running NVMe setup"
     step "mkdir nvme/ven/cache"      mkdir -p /opt/dlami/nvme/ven/cache
-    step "mkdir ~/ven ~/.cache"      mkdir -p "$TARGET_HOME/ven" "$TARGET_HOME/.cache"
-    if [ -d /opt/pytorch ]; then
-        step "link ~/ven/pytorch"    link_safe /opt/pytorch "$TARGET_HOME/ven/pytorch"
-    else
-        echo "SKIPPED: /opt/pytorch not found"
-    fi
-    step "mkdir nvme/tmp"            mkdir -p /opt/dlami/nvme/tmp
+    step "link ~/ven"                link_safe /opt/dlami/nvme/ven "$TARGET_HOME/ven"
+    [ -d /opt/pytorch ] && step "link ~/ven/pytorch" link_safe /opt/pytorch "$TARGET_HOME/ven/pytorch"
+    step "mkdir nvme/tmp"            install -d -m 1777 /opt/dlami/nvme/tmp
     step "mkdir nvme/huggingface"    mkdir -p /opt/dlami/nvme/huggingface
     step "link ~/.cache/huggingface" link_safe /opt/dlami/nvme/huggingface "$TARGET_HOME/.cache/huggingface"
     step "mkdir containerd/root"     mkdir -p /opt/dlami/nvme/containerd/root
     step "mkdir containerd/state"    mkdir -p /opt/dlami/nvme/containerd/state
     step "chown nvme dirs"           chown -R "$TARGET_USER":"$TARGET_USER" /opt/dlami/nvme/ven /opt/dlami/nvme/huggingface
     step "chown symlinks"            chown -h "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/ven" "$TARGET_HOME/.cache/huggingface"
-    step "hf login"                  cp "$TARGET_HOME/.hftoken" "$TARGET_HOME/.cache/huggingface/token" && chown "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/.cache/huggingface/token" && chmod 600 "$TARGET_HOME/.cache/huggingface/token"
-    [ -L "$TARGET_HOME/ven/pytorch" ] && chown -h "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/ven/pytorch"
+    step "hf login"                  install_token
 else
     echo "SKIPPED: nvidia-smi not found"
 fi

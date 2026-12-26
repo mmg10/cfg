@@ -235,19 +235,11 @@ if ! command -v nvidia-smi &> /dev/null; then
     mkdir -p ~/ven
 else
     echo "Running GPU machine"
+    mkdir -p ~/.cache
     echo 'export CUDA_HOME=/usr/local/cuda' >> ~/.zshrc
     echo 'export PATH=$CUDA_HOME/bin:$PATH' >> ~/.zshrc
     echo 'export CUDACXX=$CUDA_HOME/bin/nvcc' >> ~/.zshrc
-    mkdir -p /opt/dlami/nvme/ven/cache
-    ln -s /opt/dlami/nvme/ven ~/ven
-    [ -d /opt/pytorch ] && ln -s /opt/pytorch ~/ven/pytorch
-    mkdir -p /opt/dlami/nvme/tmp
-    echo 'export TMPDIR=/opt/dlami/nvme/tmp' >> ~/.zshrc
+    echo '[ -d /opt/dlami/nvme/tmp ] && export TMPDIR=/opt/dlami/nvme/tmp' >> ~/.zshrc
     step_pass "GPU tmpdir setup"
-    if mkdir -p /opt/dlami/nvme/huggingface && mkdir -p ~/.cache/ && ln -sfn /opt/dlami/nvme/huggingface ~/.cache/huggingface 2>/dev/null; then
-        step_pass "GPU huggingface cache setup"
-    else
-        step_fail "GPU huggingface cache setup"
-    fi
     sudo systemctl enable --now nvidia-persistenced
 fi
