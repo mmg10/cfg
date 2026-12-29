@@ -88,8 +88,8 @@ install_token() {
         "$TARGET_HOME/.hftoken" "$TARGET_HOME/.cache/huggingface/token"
 }
 
-if command -v nvidia-smi &> /dev/null; then
-    echo "nvidia-smi found, running NVMe setup"
+if mountpoint -q /opt/dlami/nvme; then
+    echo "/opt/dlami/nvme is mounted, running NVMe setup"
     step "mkdir nvme/ven/cache"      mkdir -p /opt/dlami/nvme/ven/cache
     step "link ~/ven"                link_safe /opt/dlami/nvme/ven "$TARGET_HOME/ven"
     [ -d /opt/pytorch ] && step "link ~/ven/pytorch" link_safe /opt/pytorch "$TARGET_HOME/ven/pytorch"
@@ -102,7 +102,7 @@ if command -v nvidia-smi &> /dev/null; then
     step "chown symlinks"            chown -h "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/ven" "$TARGET_HOME/.cache/huggingface"
     step "hf login"                  install_token
 else
-    echo "SKIPPED: nvidia-smi not found"
+    echo "SKIPPED: /opt/dlami/nvme is not a mount point"
 fi
 
 if [ "$FAILED" -eq 0 ]; then
