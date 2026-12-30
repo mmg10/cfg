@@ -10,7 +10,7 @@ if command -v nvidia-smi &> /dev/null
 then
     echo "minikube start --driver docker --container-runtime docker --gpus all --memory 28672 --cpus 7 --disk-size 50g"
 else
-    echo "minikube start --driver=docker --memory 28672 --cpus 8 --disk-size 30g"
+    echo "minikube start --driver=docker --memory 2862 --cpus 2 --disk-size 30g"
 fi
 
 

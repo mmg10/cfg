@@ -43,10 +43,14 @@ if mountpoint -q /opt/dlami/nvme; then
     else
         step_fail "containerd stopped"
     fi
-    if sudo nvidia-ctk runtime configure --runtime=docker > /dev/null 2>&1 && sudo systemctl restart docker > /dev/null 2>&1; then
-        step_pass "nvidia-ctk docker runtime"
+    if command -v nvidia-smi &> /dev/null; then
+        if sudo nvidia-ctk runtime configure --runtime=docker > /dev/null 2>&1 && sudo systemctl restart docker > /dev/null 2>&1; then
+            step_pass "nvidia-ctk docker runtime"
+        else
+            step_fail "nvidia-ctk docker runtime"
+        fi
     else
-        step_fail "nvidia-ctk docker runtime"
+        echo "nvidia-smi not found, skipping nvidia-ctk docker runtime"
     fi
 
     if sudo cp -r /var/lib/docker/ /opt/dlami/nvme/ 2>/dev/null; then
@@ -57,7 +61,7 @@ if mountpoint -q /opt/dlami/nvme; then
 
     # Ensure daemon.json exists and configure data-root
     sudo mkdir -p /etc/docker
-    sudo touch /etc/docker/daemon.json
+    [ -s /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json > /dev/null
     mkdir -p /opt/dlami/nvme/containerd/root
     mkdir -p /opt/dlami/nvme/containerd/state
     sudo sed -i 's|^#\?root = .*|root = "/opt/dlami/nvme/containerd/root"|' /etc/containerd/config.toml
