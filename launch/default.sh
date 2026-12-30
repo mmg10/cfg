@@ -88,6 +88,25 @@ install_token() {
         "$TARGET_HOME/.hftoken" "$TARGET_HOME/.cache/huggingface/token"
 }
 
+# mount_instance_store -> mount the first unmounted instance-store disk at /opt/dlami/nvme
+# (formats it with XFS only if it has no signature at all)
+mount_instance_store() {
+    local mp=/opt/dlami/nvme disk
+    mountpoint -q "$mp" && return 0
+    for disk in $(lsblk -dpno NAME | sort -V); do
+        [[ "$(lsblk -dno MODEL "$disk")" == *"Instance Storage"* ]] || continue
+        # skip if the disk or any child is mounted
+        lsblk -nro MOUNTPOINT "$disk" | grep -q . && continue
+        if [ -z "$(blkid -p "$disk")" ]; then
+            mkfs.xfs -f "$disk" || return 1
+        fi
+        mkdir -p "$mp" && mount "$disk" "$mp"
+        return
+    done
+}
+
+step "mount instance store" mount_instance_store
+
 if mountpoint -q /opt/dlami/nvme; then
     echo "/opt/dlami/nvme is mounted, running NVMe setup"
     step "mkdir nvme/ven/cache"      mkdir -p /opt/dlami/nvme/ven/cache

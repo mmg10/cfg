@@ -232,7 +232,6 @@ fi
 # GPU setup
 if ! command -v nvidia-smi &> /dev/null; then
     echo "Running CPU only machine"
-    mkdir -p ~/ven
 else
     echo "Running GPU machine"
     mkdir -p ~/.cache
