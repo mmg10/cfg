@@ -43,14 +43,6 @@ if sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O 01_zsh.sh https://raw.githubuse
 else
     echo "[FAIL] 01_zsh.sh"
 fi
-# 04_docker.sh
-if sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O 04_docker.sh https://raw.githubusercontent.com/mmg10/cfg/main/04_docker.sh && bash 04_docker.sh && rm -f 04_docker.sh'; then
-    echo "[PASS] 04_docker.sh"
-else
-    echo "[FAIL] 04_docker.sh"
-fi
-
-
 
 
 # ---- NVMe setup service (append to EC2 user data; runs as root) ----
@@ -155,6 +147,13 @@ systemctl enable --now nvme-setup.service \
     || echo "FAILED: nvme-setup.service (see: journalctl -u nvme-setup.service)"
 # ---- end NVMe setup service ----
 
+
+# 04_docker.sh; needs nvme mounted for both cpu and gpu
+if sudo -H -u ubuntu bash -c 'cd ~ && wget -q -O 04_docker.sh https://raw.githubusercontent.com/mmg10/cfg/main/04_docker.sh && bash 04_docker.sh && rm -f 04_docker.sh'; then
+    echo "[PASS] 04_docker.sh"
+else
+    echo "[FAIL] 04_docker.sh"
+fi
 
 
 # check HF login

@@ -89,5 +89,5 @@ if mountpoint -q /opt/dlami/nvme; then
     fi
     
 else
-    echo "No GPU present!"
+    echo "No NVMe present!"
 fi
