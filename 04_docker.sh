@@ -31,8 +31,8 @@ else
     step_pass "docker already installed"
 fi
 
-if command -v nvidia-smi &> /dev/null; then
-    echo "GPU present!"
+if mountpoint -q /opt/dlami/nvme; then
+    echo "NVMe present!"
      if sudo systemctl stop docker > /dev/null 2>&1; then
         step_pass "docker stopped"
     else
