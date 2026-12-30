@@ -74,6 +74,14 @@ link_safe() {
 }
 
 
+# setup_minikube_cache -> create nvme/.minikube owned by TARGET_USER, link it to ~/.minikube
+setup_minikube_cache() {
+    local dir=/opt/dlami/nvme/.minikube
+    install -d -m 755 -o "$TARGET_USER" -g "$TARGET_USER" "$dir" || return 1
+    link_safe "$dir" "$TARGET_HOME/.minikube" || return 1
+    chown -h "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/.minikube"
+}
+
 # install_token -> copy ~/.hftoken to the HF cache with owner and mode set atomically
 install_token() {
     install -m 600 -o "$TARGET_USER" -g "$TARGET_USER" \
@@ -101,6 +109,7 @@ step "mount instance store" mount_instance_store
 
 if mountpoint -q /opt/dlami/nvme; then
     echo "/opt/dlami/nvme is mounted, running NVMe setup"
+    step "chown/chmod nvme"          bash -c 'chown -R "$0:$0" /opt/dlami/nvme && chmod -R u+rwX /opt/dlami/nvme' "$TARGET_USER"
     step "mkdir nvme/ven/cache"      mkdir -p /opt/dlami/nvme/ven/cache
     step "link ~/ven"                link_safe /opt/dlami/nvme/ven "$TARGET_HOME/ven"
     [ -d /opt/pytorch ] && step "link ~/ven/pytorch" link_safe /opt/pytorch "$TARGET_HOME/ven/pytorch"
@@ -111,6 +120,7 @@ if mountpoint -q /opt/dlami/nvme; then
     step "mkdir containerd/state"    mkdir -p /opt/dlami/nvme/containerd/state
     step "chown nvme dirs"           chown -R "$TARGET_USER":"$TARGET_USER" /opt/dlami/nvme/ven /opt/dlami/nvme/huggingface
     step "chown symlinks"            chown -h "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/ven" "$TARGET_HOME/.cache/huggingface"
+    step "minikube cache"            setup_minikube_cache
     step "hf login"                  install_token
 else
     echo "SKIPPED: /opt/dlami/nvme is not a mount point"

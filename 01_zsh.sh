@@ -233,6 +233,7 @@ fi
 if ! command -v nvidia-smi &> /dev/null; then
     echo "Running CPU only machine"
     mkdir -p ~/.cache
+    echo '[ -d /opt/dlami/nvme/tmp ] && export TMPDIR=/opt/dlami/nvme/tmp' >> ~/.zshrc
 else
     echo "Running GPU machine"
     mkdir -p ~/.cache
